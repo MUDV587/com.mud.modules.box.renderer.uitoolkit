@@ -28,12 +28,6 @@ namespace MUD.Modules.SelectionBox.Render.UITK
         public bool IsVisible => _visible;
         public bool Supports(SelectionBoxFeature feature) => (Features & feature) == feature;
 
-        private void OnEnable()
-        {
-            _box = uiDocument.rootVisualElement.Q<VisualElement>(elementName);
-            ApplyVisibility();
-        }
-
         public void ConfigureScreenOverlay(Canvas canvas) { /* UITK uses UIDocument/PanelSettings; Canvas not required. */ }
 
         public void SetStyle(SelectionBoxStyle style) { _snapshot.Style = style; ApplyStyle(); }
@@ -43,6 +37,9 @@ namespace MUD.Modules.SelectionBox.Render.UITK
         {
             _snapshot = snapshot;
             _visible = snapshot.IsVisible;
+            // The VisualElement cannot be serialized; UIDocument builds it at runtime, so resolve once when it exists.
+            _box ??= uiDocument.rootVisualElement?.Q<VisualElement>(elementName);
+            if (_box == null) return;
             ApplyVisibility();
             if (!_visible) return;
             ApplyRect();
@@ -55,7 +52,11 @@ namespace MUD.Modules.SelectionBox.Render.UITK
             if (this != null) Destroy(gameObject);
         }
 
-        private void ApplyVisibility() => _box.style.display = _visible ? DisplayStyle.Flex : DisplayStyle.None;
+        private void ApplyVisibility()
+        {
+            if (_box == null) return;
+            _box.style.display = _visible ? DisplayStyle.Flex : DisplayStyle.None;
+        }
 
         private void ApplyRect()
         {
