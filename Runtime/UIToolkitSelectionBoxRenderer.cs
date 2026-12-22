@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.UIElements;
 
-namespace MUD.Modules.SelectionBox.Render.UIToolkit
+namespace MUD.Modules.SelectionBox.Renderer.UIToolkit
 {
     /// <summary>
     /// Thin UI Toolkit adapter: one absolutely-positioned <see cref="VisualElement"/> painted with

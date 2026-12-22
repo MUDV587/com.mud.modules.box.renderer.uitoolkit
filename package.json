@@ -1,7 +1,7 @@
 {
-  "name": "com.mud.modules.selectionbox.render.uitoolkit",
+  "name": "com.mud.modules.selectionbox.renderer.uitoolkit",
   "version": "0.1.0",
-  "displayName": "MUD.Modules.SelectionBox.Render.UIToolkit",
+  "displayName": "MUD.Modules.SelectionBox.Renderer.UIToolkit",
   "description": "UIToolkit-based SelectionBox renderer for screen overlay UI.",
   "unity": "2022.3",
   "license": "MIT",
@@ -9,8 +9,8 @@
   "author": { "name": "MUD", "email": "1071458987@qq.com", "url": "https://github.com/MUDV587" },
   "samples": [
     {
-      "displayName": "MUD.Modules.SelectionBox.Render.UIToolkit Demo",
-      "description": "Feature demo for MUD.Modules.SelectionBox.Render.UIToolkit. Use with SelectionBox core driver/input/renderer setup.",
+      "displayName": "MUD.Modules.SelectionBox.Renderer.UIToolkit Demo",
+      "description": "Feature demo for MUD.Modules.SelectionBox.Renderer.UIToolkit. Use with SelectionBox core driver/input/renderer setup.",
       "path": "Samples~/RenderUIToolkitDemo"
     }
   ]

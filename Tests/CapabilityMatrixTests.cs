@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.UIElements;
 using MUD.Modules.SelectionBox;
 
-namespace MUD.Modules.SelectionBox.Render.UIToolkit.Tests
+namespace MUD.Modules.SelectionBox.Renderer.UIToolkit.Tests
 {
     public sealed class CapabilityMatrixTests
     {

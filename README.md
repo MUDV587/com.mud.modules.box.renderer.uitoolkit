@@ -1,4 +1,4 @@
-# MUD.Modules.SelectionBox.Render.UIToolkit
+# MUD.Modules.SelectionBox.Renderer.UIToolkit
 
 Thin UI Toolkit adapter: one absolutely-positioned `VisualElement` in a `UIDocument` hierarchy, drawn with `Painter2D` (fill, inside stroke, dashes). Screen-space panel; world rects are projected to panel coordinates.
 
