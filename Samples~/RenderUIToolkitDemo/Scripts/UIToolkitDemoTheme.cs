@@ -1,6 +1,6 @@
 using UnityEngine;
-namespace MUD.Modules.SelectionBox.Samples.RenderUITK {
-    internal static class UITKDemoTheme {
+namespace MUD.Modules.SelectionBox.Samples.RenderUIToolkit {
+    internal static class UIToolkitDemoTheme {
         public static readonly Color Background = Hex("#FCFCFD");
         public static readonly Color PanelBackground = Hex("#F9F9FB");
         public static readonly Color PanelSubtle = Hex("#F1F3F5");

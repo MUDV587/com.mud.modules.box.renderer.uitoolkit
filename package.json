@@ -1,5 +1,5 @@
 {
-  "name": "com.mud.modules.selectionbox.render.uitk",
+  "name": "com.mud.modules.selectionbox.render.uitoolkit",
   "version": "0.1.0",
   "displayName": "MUD.Modules.SelectionBox.Render.UIToolkit",
   "description": "UIToolkit-based SelectionBox renderer for screen overlay UI.",
@@ -11,7 +11,7 @@
     {
       "displayName": "MUD.Modules.SelectionBox.Render.UIToolkit Demo",
       "description": "Feature demo for MUD.Modules.SelectionBox.Render.UIToolkit. Use with SelectionBox core driver/input/renderer setup.",
-      "path": "Samples~/RenderUITKDemo"
+      "path": "Samples~/RenderUIToolkitDemo"
     }
   ]
 }

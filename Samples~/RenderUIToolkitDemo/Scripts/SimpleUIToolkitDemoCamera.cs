@@ -1,8 +1,8 @@
 using UnityEngine;
-namespace MUD.Modules.SelectionBox.Samples.RenderUITK {
+namespace MUD.Modules.SelectionBox.Samples.RenderUIToolkit {
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Camera))]
-    public sealed class SimpleUITKDemoCamera : MonoBehaviour {
+    public sealed class SimpleUIToolkitDemoCamera : MonoBehaviour {
         [SerializeField] bool invertPan=false; [SerializeField] float zoomSpeed=8f; [SerializeField] float minOrthographicSize=2f; [SerializeField] float maxOrthographicSize=40f; [SerializeField] KeyCode resetKey=KeyCode.R;
         Camera _cam; Vector3 _lastMouse; bool _dragging; Vector3 _initialPos; float _initialSize; bool _hasInitial;
         void Awake(){ _cam=GetComponent<Camera>(); Cache(); Ensure(); }

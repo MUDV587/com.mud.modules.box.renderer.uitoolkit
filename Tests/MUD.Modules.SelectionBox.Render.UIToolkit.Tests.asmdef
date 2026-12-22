@@ -1,8 +1,8 @@
 {
-    "name": "MUD.Modules.SelectionBox.Render.UITK.Tests",
-    "rootNamespace": "MUD.Modules.SelectionBox.Render.UITK.Tests",
+    "name": "MUD.Modules.SelectionBox.Render.UIToolkit.Tests",
+    "rootNamespace": "MUD.Modules.SelectionBox.Render.UIToolkit.Tests",
     "references": [
-        "MUD.Modules.SelectionBox.Render.UITK",
+        "MUD.Modules.SelectionBox.Render.UIToolkit",
         "MUD.Modules.SelectionBox.Core",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
