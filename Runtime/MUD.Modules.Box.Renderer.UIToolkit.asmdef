@@ -1,7 +1,7 @@
 {
-  "name": "MUD.Modules.SelectionBox.Renderer.UIToolkit",
-  "rootNamespace": "MUD.Modules.SelectionBox.Renderer.UIToolkit",
-  "references": ["MUD.Modules.SelectionBox.Core"],
+  "name": "MUD.Modules.Box.Renderer.UIToolkit",
+  "rootNamespace": "MUD.Modules.Box.Renderer.UIToolkit",
+  "references": ["MUD.Modules.Box.Core"],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,

@@ -1,34 +1,34 @@
 using UnityEngine;
 using UnityEngine.UIElements;
 
-namespace MUD.Modules.SelectionBox.Renderer.UIToolkit
+namespace MUD.Modules.Box.Renderer.UIToolkit
 {
     /// <summary>
     /// Thin UI Toolkit adapter: one absolutely-positioned <see cref="VisualElement"/> painted with
     /// <see cref="Painter2D"/> (fill + inside stroke + dash). Screen-space panel;
-    /// <see cref="SelectionBoxSpace.WorldXZ"/> rects are projected to panel coordinates.
+    /// <see cref="BoxSpace.WorldXZ"/> rects are projected to panel coordinates.
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("MUD/SelectionBox/UIToolkit Selection Box Renderer")]
-    public sealed class UIToolkitSelectionBoxRenderer : MonoBehaviour, ISelectionBoxRenderer, IScreenOverlayCapable, IWorldRectCapable, IStyleCapable, IDashAnimatedCapable
+    public sealed class UIToolkitSelectionBoxRenderer : MonoBehaviour, IBoxRenderer, IScreenOverlayCapable, IWorldRectCapable, IStyleCapable, IDashAnimatedCapable
     {
         [SerializeField] private UIDocument uiDocument;
         [SerializeField] private string elementName = "selection-box";
         [SerializeField] private Camera worldCamera;
         [SerializeField] private float worldY = 0f;
 
-        private const SelectionBoxFeature Features =
-            SelectionBoxFeature.Screen | SelectionBoxFeature.WorldXZ |
-            SelectionBoxFeature.Fill | SelectionBoxFeature.Stroke | SelectionBoxFeature.CornerRadius |
-            SelectionBoxFeature.ScreenPixelStroke | SelectionBoxFeature.WorldUnitStroke |
-            SelectionBoxFeature.DashedStroke | SelectionBoxFeature.AnimatedDash |
-            SelectionBoxFeature.DashShape | SelectionBoxFeature.StrokeOffset;
+        private const BoxFeature Features =
+            BoxFeature.Screen | BoxFeature.WorldXZ |
+            BoxFeature.Fill | BoxFeature.Stroke | BoxFeature.CornerRadius |
+            BoxFeature.ScreenPixelStroke | BoxFeature.WorldUnitStroke |
+            BoxFeature.DashedStroke | BoxFeature.AnimatedDash |
+            BoxFeature.DashShape | BoxFeature.StrokeOffset;
 
         private VisualElement _box;
         private VisualElement _painterBox;
         private bool _ownsBox;
         private UIDocument _boxDocument;
-        private SelectionBoxSnapshot _snapshot;
+        private BoxSnapshot _snapshot;
         private bool _visible;
         private float _panelScale = 1f;
         private float _animOffset;
@@ -37,7 +37,7 @@ namespace MUD.Modules.SelectionBox.Renderer.UIToolkit
 
         public bool IsSupported => uiDocument != null;
         public bool IsVisible => IsCurrentlyVisible;
-        public bool Supports(SelectionBoxFeature feature) => (Features & feature) == feature;
+        public bool Supports(BoxFeature feature) => (Features & feature) == feature;
 
         private void OnEnable()
         {
@@ -55,7 +55,7 @@ namespace MUD.Modules.SelectionBox.Renderer.UIToolkit
         private void Update()
         {
             if (!IsCurrentlyVisible) return;
-            SelectionBoxRenderMath.AdvanceDash(ref _animOffset, _snapshot.Style);
+            BoxRenderMath.AdvanceDash(ref _animOffset, _snapshot.Style);
         }
 
         private void LateUpdate()
@@ -65,14 +65,14 @@ namespace MUD.Modules.SelectionBox.Renderer.UIToolkit
             ApplyVisibility();
             ApplyRect();
             // Style changes repaint through ApplyStyle; per-frame repaints are only needed while the dash animates.
-            if (_snapshot.Style.DashAnimated && _snapshot.Style.LineMode != SelectionBoxLineMode.Solid)
+            if (_snapshot.Style.DashAnimated && _snapshot.Style.LineMode != BoxLineMode.Solid)
                 _box.MarkDirtyRepaint();
         }
 
         public void ConfigureScreenOverlay(Canvas canvas) { /* UIToolkit uses UIDocument/PanelSettings; Canvas not required. */ }
         public void ConfigureWorld(Camera camera, float worldY = 0f) { worldCamera = camera; this.worldY = worldY; }
 
-        public void SetStyle(SelectionBoxStyle style)
+        public void SetStyle(BoxStyle style)
         {
             _snapshot.Style = style;
             if (IsCurrentlyVisible) ApplyStyle();
@@ -98,7 +98,7 @@ namespace MUD.Modules.SelectionBox.Renderer.UIToolkit
             }
         }
 
-        public void Apply(in SelectionBoxSnapshot snapshot)
+        public void Apply(in BoxSnapshot snapshot)
         {
             _snapshot = snapshot;
             _visible = snapshot.IsVisible;
@@ -178,7 +178,7 @@ namespace MUD.Modules.SelectionBox.Renderer.UIToolkit
             if (panel == null) return;
 
             Rect screenRect = _snapshot.Rect.Rect;
-            if (_snapshot.Rect.Space == SelectionBoxSpace.WorldXZ)
+            if (_snapshot.Rect.Space == BoxSpace.WorldXZ)
             {
                 var cam = worldCamera;
                 if (cam == null)
@@ -226,13 +226,13 @@ namespace MUD.Modules.SelectionBox.Renderer.UIToolkit
             if (painter == null || w <= 0.0001f || h <= 0.0001f) return;
 
             var style = _snapshot.Style;
-            bool xz = _snapshot.Rect.Space == SelectionBoxSpace.WorldXZ;
+            bool xz = _snapshot.Rect.Space == BoxSpace.WorldXZ;
             float ppu = xz ? GetWorldXZPpu() : GetScreenPpu();
             float scale = _panelScale;
 
-            float opacity = SelectionBoxRenderMath.ResolveOpacity(style);
-            var fill = SelectionBoxRenderMath.WithOpacity(style.FillColor, opacity);
-            var stroke = SelectionBoxRenderMath.WithOpacity(style.StrokeColor, opacity);
+            float opacity = BoxRenderMath.ResolveOpacity(style);
+            var fill = BoxRenderMath.WithOpacity(style.FillColor, opacity);
+            var stroke = BoxRenderMath.WithOpacity(style.StrokeColor, opacity);
 
             float strokePx = style.StrokeSpace == StrokeSpace.WorldUnits ? style.StrokeWidth * ppu : style.StrokeWidth;
             float offsetPx = style.StrokeSpace == StrokeSpace.WorldUnits ? style.StrokeOffset * ppu : style.StrokeOffset;
@@ -262,7 +262,7 @@ namespace MUD.Modules.SelectionBox.Renderer.UIToolkit
             var sr = new Rect(strokeW * 0.5f, strokeW * 0.5f, w - strokeW, h - strokeW);
             float srCorner = Mathf.Max(0f, corner - strokeW * 0.5f);
 
-            if (style.LineMode == SelectionBoxLineMode.Solid)
+            if (style.LineMode == BoxLineMode.Solid)
             {
                 painter.lineCap = LineCap.Butt;
                 BuildRoundedPath(painter, sr, srCorner);
@@ -270,10 +270,10 @@ namespace MUD.Modules.SelectionBox.Renderer.UIToolkit
                 return;
             }
 
-            float dashPx = style.LineMode == SelectionBoxLineMode.Dotted
+            float dashPx = style.LineMode == BoxLineMode.Dotted
                 ? strokePx
                 : (style.StrokeSpace == StrokeSpace.WorldUnits ? style.DashLength * ppu : style.DashLength);
-            float gapPx = style.LineMode == SelectionBoxLineMode.Dotted
+            float gapPx = style.LineMode == BoxLineMode.Dotted
                 ? strokePx * 1.5f
                 : (style.StrokeSpace == StrokeSpace.WorldUnits ? style.GapLength * ppu : style.GapLength);
             float dashScale = Mathf.Max(0.0001f, style.DashScale);
@@ -286,11 +286,11 @@ namespace MUD.Modules.SelectionBox.Renderer.UIToolkit
             // the on-screen dash direction (counter-clockwise) the same everywhere.
             offset = -offset;
 
-            float perimeter = SelectionBoxRenderMath.RoundedRectPerimeterLength(sr, srCorner);
+            float perimeter = BoxRenderMath.RoundedRectPerimeterLength(sr, srCorner);
             float period = dash + gap;
             if (perimeter <= 0.0001f || period <= 0.0001f) return;
 
-            if (style.LineMode == SelectionBoxLineMode.Dotted)
+            if (style.LineMode == BoxLineMode.Dotted)
             {
                 painter.fillColor = stroke;
                 float radius = strokeW * 0.5f;
@@ -300,7 +300,7 @@ namespace MUD.Modules.SelectionBox.Renderer.UIToolkit
                 int dots = 0;
                 for (float s = phase; s < perimeter && dots < MaxDots; s += dotPeriod, dots++)
                 {
-                    var pt = SelectionBoxRenderMath.RoundedRectPerimeterPoint(sr, srCorner, s);
+                    var pt = BoxRenderMath.RoundedRectPerimeterPoint(sr, srCorner, s);
                     painter.BeginPath();
                     painter.Arc(pt, radius, Angle.Degrees(0f), Angle.Degrees(360f), ArcDirection.Clockwise);
                     painter.Fill();
@@ -360,9 +360,9 @@ namespace MUD.Modules.SelectionBox.Renderer.UIToolkit
             float len = s1 - s0;
             int steps = Mathf.Clamp(Mathf.CeilToInt(len), 1, 16);
             painter.BeginPath();
-            painter.MoveTo(SelectionBoxRenderMath.RoundedRectPerimeterPoint(r, corner, s0));
+            painter.MoveTo(BoxRenderMath.RoundedRectPerimeterPoint(r, corner, s0));
             for (int i = 1; i <= steps; i++)
-                painter.LineTo(SelectionBoxRenderMath.RoundedRectPerimeterPoint(r, corner, s0 + len * i / steps));
+                painter.LineTo(BoxRenderMath.RoundedRectPerimeterPoint(r, corner, s0 + len * i / steps));
         }
 
         private static void AddArc(Painter2D painter, Vector2 center, float radius, float a0, float a1)
@@ -375,10 +375,10 @@ namespace MUD.Modules.SelectionBox.Renderer.UIToolkit
             }
         }
 
-        private float ResolveCornerRadiusPixels(in SelectionBoxStyle style, float ppu)
+        private float ResolveCornerRadiusPixels(in BoxStyle style, float ppu)
         {
             float corner = Mathf.Max(0f, style.CornerRadius);
-            return _snapshot.Rect.Space == SelectionBoxSpace.WorldXZ ? corner * ppu : corner;
+            return _snapshot.Rect.Space == BoxSpace.WorldXZ ? corner * ppu : corner;
         }
 
         private float GetWorldXZPpu()
@@ -386,7 +386,7 @@ namespace MUD.Modules.SelectionBox.Renderer.UIToolkit
             var cam = worldCamera;
             if (cam == null) return 1f;
             var rect = _snapshot.Rect.Rect;
-            return SelectionBoxRenderMath.PixelsPerUnitOnXZ(cam, new Vector3(rect.center.x, worldY, rect.center.y));
+            return BoxRenderMath.PixelsPerUnitOnXZ(cam, new Vector3(rect.center.x, worldY, rect.center.y));
         }
 
         private float GetScreenPpu()
@@ -396,7 +396,7 @@ namespace MUD.Modules.SelectionBox.Renderer.UIToolkit
             var rect = _snapshot.Rect.Rect;
             const float dist = 10f;
             var centerWorld = cam.ScreenToWorldPoint(new Vector3(rect.center.x, rect.center.y, dist));
-            return SelectionBoxRenderMath.PixelsPerUnitFacingCamera(cam, centerWorld, dist);
+            return BoxRenderMath.PixelsPerUnitFacingCamera(cam, centerWorld, dist);
         }
     }
 }
