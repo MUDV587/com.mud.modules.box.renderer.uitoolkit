@@ -33,9 +33,24 @@ namespace MUD.Modules.Box.Renderer.UIToolkit
         private float _panelScale = 1f;
         private float _animOffset;
 
+        private bool _loggedMissingDocument;
+
         private bool IsCurrentlyVisible => _visible && _snapshot.IsVisible;
 
         public bool IsSupported => uiDocument != null;
+
+        private UIDocument ResolveDocument()
+        {
+            if (uiDocument == null && !_loggedMissingDocument)
+            {
+                _loggedMissingDocument = true;
+                // Warning rather than error: a renderer without a document is simply unsupported,
+                // and hidden renderers must not spam the console before ConfigureDocument() runs.
+                Debug.LogWarning($"[{nameof(UIToolkitSelectionBoxRenderer)}] 'uiDocument' is not assigned on '{name}'. " +
+                                 "Assign the scene UIDocument in the Inspector, or call ConfigureDocument() before rendering.", this);
+            }
+            return uiDocument;
+        }
         public bool IsVisible => IsCurrentlyVisible;
         public bool Supports(BoxFeature feature) => (Features & feature) == feature;
 
@@ -72,6 +87,14 @@ namespace MUD.Modules.Box.Renderer.UIToolkit
         public void ConfigureScreenOverlay(Canvas canvas) { /* UIToolkit uses UIDocument/PanelSettings; Canvas not required. */ }
         public void ConfigureWorld(Camera camera, float worldY = 0f) { worldCamera = camera; this.worldY = worldY; }
 
+        /// <summary>Assigns the scene <see cref="UIDocument"/> at the creation point (template instances cannot reference scene objects).</summary>
+        public void ConfigureDocument(UIDocument document)
+        {
+            if (document == null) return;
+            uiDocument = document;
+            _loggedMissingDocument = false;
+        }
+
         public void SetStyle(BoxStyle style)
         {
             _snapshot.Style = style;
@@ -102,10 +125,14 @@ namespace MUD.Modules.Box.Renderer.UIToolkit
         {
             _snapshot = snapshot;
             _visible = snapshot.IsVisible;
+            if (!IsCurrentlyVisible)
+            {
+                ApplyVisibility();
+                return;
+            }
             // The VisualElement cannot be serialized; UIDocument builds it at runtime, so resolve when it exists.
             if (!EnsureBox()) return;
             ApplyVisibility();
-            if (!IsCurrentlyVisible) return;
             ApplyRect();
             ApplyStyle();
         }
@@ -120,6 +147,7 @@ namespace MUD.Modules.Box.Renderer.UIToolkit
         {
             if (_box != null)
             {
+                if (ReferenceEquals(_box.userData, this)) _box.userData = null;
                 _box.style.display = DisplayStyle.None;
                 if (_ownsBox)
                 {
@@ -138,20 +166,55 @@ namespace MUD.Modules.Box.Renderer.UIToolkit
 
         private bool EnsureBox()
         {
-            if (uiDocument == null) return false;
-            if (_box != null && _boxDocument == uiDocument && _box.panel != null) return true;
+            if (ResolveDocument() == null) return false;
+            if (_box != null && _boxDocument == uiDocument)
+            {
+                if (_box.panel != null) return true;
+                var rootNow = uiDocument.rootVisualElement;
+                if (rootNow == null) return false;
+                if (_ownsBox)
+                {
+                    // The panel may be rebuilding (or the UIDocument was re-enabled). Re-attach
+                    // the existing element instead of creating a second one that leaks.
+                    if (_box.parent == null || (_box.parent != rootNow && _box.parent.panel == null))
+                    {
+                        _box.RemoveFromHierarchy();
+                        rootNow.Add(_box);
+                    }
+                    return _box.panel != null;
+                }
+                if (_box.parent != null) return false; // still in the hierarchy; panel not ready yet
+            }
+            // The document changed (or the element was detached): drop an element we created in
+            // the old document instead of leaving it orphaned there.
+            if (_box != null && _ownsBox)
+            {
+                _box.RemoveFromHierarchy();
+                _box = null;
+                _ownsBox = false;
+            }
             var root = uiDocument.rootVisualElement;
             if (root == null) return false;
             _box = root.Q<VisualElement>(elementName);
             _ownsBox = false;
+            // Several renderers can share one UIDocument. The first one claims the canonical
+            // element (document-defined or created); later renderers fall back to a per-instance
+            // element name so they do not fight over the same VisualElement.
+            bool takenByOther = _box != null && _box.userData is UIToolkitSelectionBoxRenderer owner && !ReferenceEquals(owner, this);
+            if (takenByOther)
+            {
+                string unique = elementName + "-" + GetInstanceID();
+                _box = root.Q<VisualElement>(unique);
+            }
             if (_box == null)
             {
-                // Several renderers can share one UIDocument: create the element when the document does not define it.
-                _box = new VisualElement { name = elementName, pickingMode = PickingMode.Ignore };
+                string boxName = takenByOther ? elementName + "-" + GetInstanceID() : elementName;
+                _box = new VisualElement { name = boxName, pickingMode = PickingMode.Ignore };
                 _box.style.position = Position.Absolute;
                 root.Add(_box);
                 _ownsBox = true;
             }
+            _box.userData = this;
             _boxDocument = uiDocument;
             if (_painterBox != _box)
             {
@@ -206,7 +269,11 @@ namespace MUD.Modules.Box.Renderer.UIToolkit
             float width = Mathf.Abs(max.x - min.x);
             float height = Mathf.Abs(max.y - min.y);
 
-            _panelScale = screenRect.width > 0.0001f ? width / screenRect.width : 1f;
+            float scaleX = screenRect.width > 0.0001f ? width / screenRect.width : 0f;
+            float scaleY = screenRect.height > 0.0001f ? height / screenRect.height : 0f;
+            _panelScale = scaleX > 0f && scaleY > 0f
+                ? (scaleX + scaleY) * 0.5f
+                : (scaleX > 0f ? scaleX : scaleY > 0f ? scaleY : 1f);
 
             _box.style.left = left; _box.style.top = top; _box.style.width = width; _box.style.height = height;
         }
@@ -240,7 +307,10 @@ namespace MUD.Modules.Box.Renderer.UIToolkit
             float offsetW = offsetPx * scale;
             float corner = Mathf.Max(0f, ResolveCornerRadiusPixels(style, ppu)) * scale;
 
-            bool strokeVisible = style.StrokeEnabled && stroke.a > 0.001f && strokeW > 0.0001f && w > strokeW && h > strokeW;
+            bool strokeVisible = style.StrokeEnabled && stroke.a > 0.001f && strokeW > 0.0001f;
+            // A stroke wider than the element covers it entirely; clamp so the inset path
+            // never inverts and the dash/dot math stays in panel units.
+            float drawStrokeW = Mathf.Min(strokeW, Mathf.Min(w, h));
 
             if (style.FillEnabled && fill.a > 0.001f)
             {
@@ -257,10 +327,10 @@ namespace MUD.Modules.Box.Renderer.UIToolkit
             if (!strokeVisible) return;
 
             painter.strokeColor = stroke;
-            painter.lineWidth = strokeW;
+            painter.lineWidth = drawStrokeW;
             painter.lineJoin = LineJoin.Miter;
-            var sr = new Rect(strokeW * 0.5f, strokeW * 0.5f, w - strokeW, h - strokeW);
-            float srCorner = Mathf.Max(0f, corner - strokeW * 0.5f);
+            var sr = new Rect(drawStrokeW * 0.5f, drawStrokeW * 0.5f, w - drawStrokeW, h - drawStrokeW);
+            float srCorner = Mathf.Max(0f, corner - drawStrokeW * 0.5f);
 
             if (style.LineMode == BoxLineMode.Solid)
             {
@@ -270,11 +340,12 @@ namespace MUD.Modules.Box.Renderer.UIToolkit
                 return;
             }
 
+            float dottedPx = drawStrokeW / Mathf.Max(0.0001f, scale);
             float dashPx = style.LineMode == BoxLineMode.Dotted
-                ? strokePx
+                ? dottedPx
                 : (style.StrokeSpace == StrokeSpace.WorldUnits ? style.DashLength * ppu : style.DashLength);
             float gapPx = style.LineMode == BoxLineMode.Dotted
-                ? strokePx * 1.5f
+                ? dottedPx * 1.5f
                 : (style.StrokeSpace == StrokeSpace.WorldUnits ? style.GapLength * ppu : style.GapLength);
             float dashScale = Mathf.Max(0.0001f, style.DashScale);
             float dash = Mathf.Max(0.0001f, dashPx * dashScale) * scale;
@@ -293,7 +364,7 @@ namespace MUD.Modules.Box.Renderer.UIToolkit
             if (style.LineMode == BoxLineMode.Dotted)
             {
                 painter.fillColor = stroke;
-                float radius = strokeW * 0.5f;
+                float radius = drawStrokeW * 0.5f;
                 const int MaxDots = 2048;
                 float dotPeriod = Mathf.Max(period, perimeter / MaxDots);
                 float phase = Mathf.Repeat(offset, dotPeriod);

@@ -125,6 +125,47 @@ namespace MUD.Modules.Box.Renderer.UIToolkit.Tests
         }
 
         [Test]
+        public void Apply_Hidden_Does_Not_Create_Box_Element()
+        {
+            var host = new GameObject("UIToolkitSelectionBoxRendererHiddenTest");
+            var docGo = new GameObject("UIToolkitSelectionBoxRendererHiddenTestDoc", typeof(RectTransform));
+            var panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
+            panelSettings.scaleMode = PanelScaleMode.ConstantPixelSize;
+            var doc = docGo.AddComponent<UIDocument>();
+            doc.panelSettings = panelSettings;
+            doc.enabled = false;
+            doc.enabled = true;
+            var r = host.AddComponent<UIToolkitSelectionBoxRenderer>();
+            try
+            {
+                var t = typeof(UIToolkitSelectionBoxRenderer);
+                t.GetField("uiDocument", PrivateInstance).SetValue(r, doc);
+                var root = doc.rootVisualElement;
+                int before = root.childCount;
+
+                // Applying a hidden snapshot must not allocate a VisualElement (and must not
+                // log the missing-document error on hidden boxes).
+                r.Apply(BoxSnapshot.Hidden);
+                Assert.AreEqual(before, root.childCount, "hidden Apply must not create a VisualElement");
+
+                r.Apply(new BoxSnapshot
+                {
+                    Rect = new BoxRectData { State = BoxState.Dragging, Space = BoxSpace.Screen, Rect = new Rect(0f, 0f, 10f, 10f) },
+                    Style = BoxStyle.DefaultScreen,
+                    Layering = BoxLayering.Default,
+                });
+                Assert.AreEqual(before + 1, root.childCount);
+            }
+            finally
+            {
+                r.Dispose();
+                Object.DestroyImmediate(host);
+                Object.DestroyImmediate(docGo);
+                Object.DestroyImmediate(panelSettings);
+            }
+        }
+
+        [Test]
         public void Dispose_DoesNotDestroyHost_And_RemovesOwnedElement()
         {
             var host = new GameObject("UIToolkitSelectionBoxRendererDisposeTest");
@@ -193,6 +234,48 @@ namespace MUD.Modules.Box.Renderer.UIToolkit.Tests
             finally
             {
                 Object.DestroyImmediate(host);
+                Object.DestroyImmediate(docGo);
+                Object.DestroyImmediate(panelSettings);
+            }
+        }
+
+        [Test]
+        public void Two_Renderers_Sharing_Document_Get_Distinct_Elements()
+        {
+            var hostA = new GameObject("UIToolkitSelectionBoxRendererSharedA");
+            var hostB = new GameObject("UIToolkitSelectionBoxRendererSharedB");
+            var docGo = new GameObject("UIToolkitSelectionBoxRendererSharedDoc", typeof(RectTransform));
+            var panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
+            panelSettings.scaleMode = PanelScaleMode.ConstantPixelSize;
+            var doc = docGo.AddComponent<UIDocument>();
+            doc.panelSettings = panelSettings;
+            doc.enabled = false;
+            doc.enabled = true;
+            var a = hostA.AddComponent<UIToolkitSelectionBoxRenderer>();
+            var b = hostB.AddComponent<UIToolkitSelectionBoxRenderer>();
+            try
+            {
+                var root = doc.rootVisualElement;
+                int before = root.childCount;
+                var t = typeof(UIToolkitSelectionBoxRenderer);
+                t.GetField("uiDocument", PrivateInstance).SetValue(a, doc);
+                t.GetField("uiDocument", PrivateInstance).SetValue(b, doc);
+
+                a.Apply(VisibleWorldSnapshot());
+                b.Apply(VisibleWorldSnapshot());
+
+                Assert.AreEqual(before + 2, root.childCount, "renderers sharing a document must own distinct elements");
+                var boxA = root.Q<VisualElement>("selection-box");
+                Assert.IsNotNull(boxA);
+                Assert.AreSame(boxA, t.GetField("_box", PrivateInstance).GetValue(a));
+                Assert.AreNotSame(boxA, t.GetField("_box", PrivateInstance).GetValue(b));
+            }
+            finally
+            {
+                a.Dispose();
+                b.Dispose();
+                Object.DestroyImmediate(hostA);
+                Object.DestroyImmediate(hostB);
                 Object.DestroyImmediate(docGo);
                 Object.DestroyImmediate(panelSettings);
             }
